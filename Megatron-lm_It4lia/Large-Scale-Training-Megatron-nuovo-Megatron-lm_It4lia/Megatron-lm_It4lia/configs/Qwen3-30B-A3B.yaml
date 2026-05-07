@@ -1,0 +1,133 @@
+MOE: True
+LOGS: True
+FSDP: False
+CHECKPOINT: False
+
+
+ENV_VARS:
+  CUDA_DEVICE_MAX_CONNECTIONS: 1
+  NVTE_ALLOW_NONDETERMINISTIC_ALGO: 1
+  PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
+  NCCL_NVLS_ENABLE: 0
+  TORCHDYNAMO_DISABLE: 1
+  TORCH_COMPILE_DISABLE: 1
+  NCCL_DEBUG: WARN
+
+MODEL_ARGS:
+  # Distributed args
+  --distributed-timeout-minutes: 60
+  --tensor-model-parallel-size: 4
+  --expert-model-parallel-size: 4
+  --context-parallel-size: 1
+  --expert-tensor-parallel-size: 4
+  --use-distributed-optimizer: true
+  --overlap-grad-reduce: true
+  --overlap-param-gather: true
+  --no-create-attention-mask-in-dataloader: true
+
+  # Training args
+  --use-mcore-models: true
+  --sequence-parallel: true
+  --use-flash-attn: true
+  --disable-bias-linear: true
+  --micro-batch-size: 2
+  --global-batch-size: 512
+  --train-iters: 100
+  --exit-duration-in-mins: 230
+  --manual-gc: true
+  --manual-gc-interval: 5
+  --cross-entropy-loss-fusion: true
+
+  # Transformer Engine args
+  --transformer-impl: transformer_engine
+
+   # Data
+  --tokenizer-type: HuggingFaceTokenizer
+  --tokenizer-model: /tokenizer/
+  --data-path: /data/${PATH_TO_BIN}
+  --dataloader-type: cyclic
+  --num-workers: ${NUM_WORKERS}
+  --data-cache-path: /cache
+  --split: 99,1,0
+
+  # Add network size args
+  --untie-embeddings-and-output-weights: true
+  --position-embedding-type: rope
+  --rotary-percent: 1.0
+  --rotary-base: 1000000
+  --rotary-seq-len-interpolation-factor: 1
+  --normalization: RMSNorm
+  --swiglu: true
+  --norm-epsilon: 1e-06
+  --num-layers: 48
+  --hidden-size: 2048
+  --ffn-hidden-size: 6144
+  --num-attention-heads: 32
+  --group-query-attention: true
+  --num-query-groups: 4
+  --kv-channels: 128
+  --qk-layernorm: true
+  --seq-length: 4096
+  --max-position-embeddings: 4096
+  --make-vocab-size-divisible-by: 1187
+
+  # Add regularization args
+  --attention-dropout: 0.0
+  --hidden-dropout: 0.0
+  --clip-grad: 1.0
+  --weight-decay: 0.1
+
+  # Add learning rate args
+  --lr-decay-samples: 255126953
+  --lr-warmup-samples: 162761
+  --lr: 1.2e-4
+  --min-lr: 1.2e-5
+  --lr-decay-style: cosine
+  --adam-beta1: 0.9
+  --adam-beta2: 0.95
+
+
+  # Add validation args
+  --eval-iters: 5
+  --eval-interval: 500
+
+  # Add initialization args
+  --init-method-std: 0.02
+  --bf16: true
+
+LOG_ARGS:  # Add logging args
+  --log-timers-to-tensorboard: true
+  --log-memory-to-tensorboard: true
+  --log-num-zeros-in-grad: true
+  --log-params-norm: true
+  --log-validation-ppl-to-tensorboard: true
+  --log-throughput: true
+  --log-interval: 1
+  --tensorboard-dir: /logs
+ # --wandb-project: ${WANDB_PROJECT}
+#  --wandb-exp-name: Qwen3-30B-A3B-TP${TP}PP${PP}EP${EP}CP${CP}VPP${VPP}-MBS${MBS}GBS${GBS}-${COMMENT}
+
+MOE_ARGS:
+  # Add MoE args
+  --num-experts: 128
+  --moe-ffn-hidden-size: 768
+  --moe-router-load-balancing-type: aux_loss
+  --moe-router-topk: 8
+  --moe-router-pre-softmax: false 
+  --moe-grouped-gemm: True
+  --moe-aux-loss-coeff: 1e-3
+  --moe-token-dispatcher-type: alltoall
+#  --moe-permute-fusion: true
+#  --moe-layer-recompute: true
+#  --moe-router-dtype: fp32
+  --no-mmap-bin-files: true
+#--moe-router-fusion: true
+
+CHECKPOINT_ARGS: 
+  --finetune: true
+  --auto-detect-ckpt-format: true
+  --load: ${LOAD_PATH}
+  --save: ${PATH_RESULTS}/checkpoints
+  --save-interval: 500
+  --dist-ckpt-strictness: log_all
+
